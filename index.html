@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blog Markdown Editor - Minakami RECORDS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="app-header">
+        <div class="header-left">
+            <h1>MINAKAMI RECORDS <span class="badge">BLOG EDITOR</span></h1>
+            <span id="save-status" class="save-status">下書き自動保存済み</span>
+        </div>
+        <div class="header-actions">
+            <button type="button" id="btn-clear" class="btn btn-ghost" title="入力内容をすべてリセット">新規作成（クリア）</button>
+            <button type="button" id="btn-copy-tsv" class="btn btn-accent" title="スプレッドシートの1行（Date〜Link）として貼り付けられる形式でコピー">スプレッドシート1行コピー (TSV)</button>
+        </div>
+    </header>
+
+    <main class="workspace">
+        <!-- 左ペイン：入力エディタ -->
+        <section class="pane editor-pane">
+            <div class="meta-grid">
+                <div class="field-group">
+                    <div class="field-header">
+                        <label for="input-date">Date（公開日）</label>
+                        <button type="button" class="btn-mini copy-trigger" data-target="input-date">コピー</button>
+                    </div>
+                    <input type="text" id="input-date" placeholder="2026/11/20">
+                </div>
+
+                <div class="field-group">
+                    <div class="field-header">
+                        <label for="input-tag">Tag（改行区切りで複数可）</label>
+                        <button type="button" class="btn-mini copy-trigger" data-target="input-tag">コピー</button>
+                    </div>
+                    <textarea id="input-tag" rows="2" placeholder="制作日記&#10;DTM"></textarea>
+                </div>
+
+                <div class="field-group full-width">
+                    <div class="field-header">
+                        <label for="input-title">Title（記事タイトル）</label>
+                        <button type="button" class="btn-mini copy-trigger" data-target="input-title">コピー</button>
+                    </div>
+                    <input type="text" id="input-title" placeholder="記事のタイトルを入力">
+                </div>
+            </div>
+
+            <div class="body-editor-wrapper">
+                <div class="field-header">
+                    <label for="input-text">Text（本文マークダウン）</label>
+                    <div class="body-meta-actions">
+                        <span id="char-count" class="char-count">0 文字</span>
+                        <button type="button" class="btn-mini btn-mini-accent copy-trigger" data-target="input-text">本文をコピー</button>
+                    </div>
+                </div>
+
+                <!-- 独自マークダウン挿入ツールバー -->
+                <div class="toolbar">
+                    <button type="button" class="tool-btn" data-action="h2" title="大見出し (## )">## 大見出し</button>
+                    <button type="button" class="tool-btn" data-action="h3" title="小見出し (### )">### 小見出し</button>
+                    <button type="button" class="tool-btn" data-action="list" title="箇条書き (- )">- リスト</button>
+                    <button type="button" class="tool-btn" data-action="link" title="テキストリンク ([文字](URL))">リンク</button>
+                    <button type="button" class="tool-btn" data-action="tweet" title="X(Twitter)埋め込みブロックの雛形">X埋め込み</button>
+                </div>
+
+                <textarea id="input-text" placeholder="ここに記事本文を入力します。&#10;&#10;## 大見出し&#10;### 小見出し&#10;- リスト項目&#10;[リンクテキスト](https://example.com)"></textarea>
+            </div>
+
+            <div class="field-group">
+                <div class="field-header">
+                    <label for="input-link">Link（単一URLでボタン表示 / 複数行やマークダウンで参考リンク枠）</label>
+                    <button type="button" class="btn-mini copy-trigger" data-target="input-link">コピー</button>
+                </div>
+                <textarea id="input-link" rows="2" placeholder="https://... または - [タイトル](https://...)"></textarea>
+            </div>
+        </section>
+
+        <!-- 右ペイン：本番サイト完全再現プレビュー -->
+        <section class="pane preview-pane">
+            <div class="preview-bar">
+                <span>LIVE PREVIEW（blog-detail.html 完全準拠）</span>
+                <button type="button" id="btn-reload-widgets" class="btn-mini">X埋め込み再描画</button>
+            </div>
+            <div class="preview-scroll">
+                <article id="preview-article" class="site-article"></article>
+            </div>
+        </section>
+    </main>
+
+    <div id="toast" class="toast">コピーしました</div>
+    <script src="editor.js"></script>
+</body>
+</html>
