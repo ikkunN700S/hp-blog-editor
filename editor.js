@@ -36,17 +36,28 @@ const parseMarkdown = (text) => {
     return html;
 };
 
-// innerHTMLで挿入された <script> を再起動する関数（Twitter埋め込み対応）
-const executeScripts = (element) => {
-    const scripts = element.querySelectorAll('script');
-    scripts.forEach(oldScript => {
-        const newScript = document.createElement('script');
-        Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
-        newScript.appendChild(document.createTextNode(oldScript.innerHTML));
-        oldScript.parentNode.replaceChild(newScript, oldScript);
-    });
-    if (window.twttr && window.twttr.widgets) {
-        window.twttr.widgets.load(element);
+// Twitter(X) ウィジェットの安全な再描画
+let widgetTimer = null;
+const renderTwitterWidgets = (element, immediate = false) => {
+    element.querySelectorAll('script').forEach(s => s.remove());
+
+    if (!element.querySelector('.twitter-tweet')) return;
+
+    const loadWidgets = () => {
+        if (window.twttr && typeof window.twttr.ready === 'function') {
+            window.twttr.ready((twttr) => {
+                if (twttr.widgets && typeof twttr.widgets.load === 'function') {
+                    twttr.widgets.load(element);
+                }
+            });
+        }
+    };
+
+    clearTimeout(widgetTimer);
+    if (immediate) {
+        loadWidgets();
+    } else {
+        widgetTimer = setTimeout(loadWidgets, 500);
     }
 };
 
@@ -60,7 +71,7 @@ const getTodayString = () => {
 };
 
 // プレビュー描画
-const renderPreview = () => {
+const renderPreview = (immediateWidgets = false) => {
     const dateVal = elDate.value.trim() || getTodayString();
     const titleVal = elTitle.value.trim() || '（タイトル未入力）';
     const textVal = elText.value;
@@ -100,7 +111,38 @@ const renderPreview = () => {
     `;
 
     elCharCount.textContent = `${textVal.length} 文字`;
-    executeScripts(elPreview);
+    renderTwitterWidgets(elPreview, immediateWidgets);
+};
+
+// スプレッドシートからの貼り付け時に両端の「"」のみ自動除去
+const stripSpreadsheetQuotes = (rawText) => {
+    if (!rawText) return '';
+    const normalized = rawText.replace(/\r\n/g, '\n');
+    const trailingNewlineMatch = normalized.match(/\n+$/);
+    const trailingNewline = trailingNewlineMatch ? trailingNewlineMatch[0] : '';
+    const body = trailingNewline ? normalized.slice(0, -trailingNewline.length) : normalized;
+
+    if (body.length >= 2 && body.startsWith('"') && body.endsWith('"')) {
+        const unwrapped = body.slice(1, -1).replace(/""/g, '"');
+        return unwrapped;
+    }
+    return rawText;
+};
+
+const handleSpreadsheetPaste = (e) => {
+    const pasted = (e.clipboardData || window.clipboardData)?.getData('text');
+    if (!pasted) return;
+
+    const cleaned = stripSpreadsheetQuotes(pasted);
+    if (cleaned !== pasted) {
+        e.preventDefault();
+        const target = e.target;
+        const start = target.selectionStart;
+        const end = target.selectionEnd;
+        target.setRangeText(cleaned, start, end, 'end');
+        onInputChange();
+        showToast('スプレッドシートの引用符を自動除去しました');
+    }
 };
 
 // ローカルストレージへの下書き保存・復元
@@ -215,7 +257,7 @@ const copyToClipboard = async (text, label) => {
     }
 };
 
-// Googleスプレッドシート1行貼り付け用TSV生成（セル内改行をダブルクォートでエスケープ）
+// Googleスプレッドシート1行貼り付け用TSV生成
 const escapeTsvCell = (str) => {
     const normalized = (str || '').replace(/\r\n/g, '\n');
     if (normalized.includes('\n') || normalized.includes('\t') || normalized.includes('"')) {
@@ -225,13 +267,17 @@ const escapeTsvCell = (str) => {
 };
 
 const onInputChange = () => {
-    renderPreview();
+    renderPreview(false);
     saveDraft();
 };
 
 // イベント登録
 [elDate, elTag, elTitle, elText, elLink].forEach(el => {
     el.addEventListener('input', onInputChange);
+});
+
+[elTag, elText, elLink].forEach(el => {
+    el.addEventListener('paste', handleSpreadsheetPaste);
 });
 
 document.querySelectorAll('.tool-btn').forEach(btn => {
@@ -257,7 +303,6 @@ document.querySelectorAll('.copy-trigger').forEach(btn => {
 });
 
 document.getElementById('btn-copy-tsv').addEventListener('click', () => {
-    // スプレッドシートの列順（Date, Tag, Title, Text, Link）に合わせてTSV化
     const row = [
         escapeTsvCell(elDate.value.trim()),
         escapeTsvCell(elTag.value.trim()),
@@ -280,10 +325,10 @@ document.getElementById('btn-clear').addEventListener('click', () => {
 });
 
 document.getElementById('btn-reload-widgets').addEventListener('click', () => {
-    renderPreview();
+    renderPreview(true);
     showToast('X埋め込みを再描画しました');
 });
 
 // 初期化
 loadDraft();
-renderPreview();
+renderPreview(true);
